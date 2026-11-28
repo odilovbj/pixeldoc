@@ -35,6 +35,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        // Browser globals are used inside page.evaluate callbacks.
+        document: 'readonly',
+        window: 'readonly',
+        navigator: 'readonly',
+      },
+    },
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
     files: ['tests/**/*.ts', '*.config.ts', 'vite.config.ts'],
     rules: {
       'no-console': 'off',

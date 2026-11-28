@@ -31,6 +31,7 @@ export function wardHtml(
         </div>
       </header>
 
+      <div class="ward-scroll">
       ${run ? `
         <section class="pxpanel resume-card ${run.completed ? 'resume-card--done' : ''}">
           <div class="resume-card__icon">${run.completed ? '🏁' : '⏸️'}</div>
@@ -81,6 +82,7 @@ export function wardHtml(
           ${Object.entries(MODIFIER_INFO).map(([, m]) => `<div class="modifier"><b>${m.name}</b><p>${m.detail}</p></div>`).join('')}
         </div>
       </section>
+      </div>
     </div>
   `;
 }

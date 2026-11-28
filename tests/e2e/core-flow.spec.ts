@@ -66,10 +66,14 @@ test.describe('Pixel Doc core flow', () => {
     await expect(page.locator('#tap-start')).toBeVisible();
     await page.locator('#tap-start').click();
 
-    // Hub with a live hospital map.
+    // Hub with a live hospital map. Rooms are grouped by floor.
     await expect(page.locator('.screen--hub')).toBeVisible();
-    await expect(page.locator('.roomcard').first()).toBeVisible();
+    await expect(page.locator('.hospital__floor.is-active .roomcard').first()).toBeVisible();
     expect(await page.locator('.roomcard').count()).toBeGreaterThanOrEqual(8);
+    await page.locator('[data-floor-tab="3"]').click();
+    await expect(page.locator('[data-floor-pane="3"]')).toHaveClass(/is-active/);
+    await expect(page.locator('[data-floor-pane="3"] .roomcard').first()).toBeVisible();
+    await page.locator('[data-floor-tab="2"]').click();
     await expect(page.locator('#mission-board')).toBeVisible();
 
     await playCase(page);

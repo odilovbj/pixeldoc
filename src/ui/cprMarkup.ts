@@ -7,7 +7,7 @@ export function cprHtml(save: PlayerSave): string {
         <div>
           <p class="eyebrow">CPR DOJO</p>
           <h1>Keep the beat</h1>
-          <p>Push hard and fast in the centre of the chest at 100–120 compressions per minute. This is a rhythm trainer on a fictional manikin.</p>
+          <p>Press the beat at 100–120 per minute on a fictional manikin.</p>
         </div>
         <div class="page-head__stats" id="cpr-stats">
           <span class="chip chip--gold">🏅 Best ${save.cprBest}</span>
@@ -16,8 +16,8 @@ export function cprHtml(save: PlayerSave): string {
       </header>
 
       <div class="cpr-disclaimer pxpanel">
-        <span>⚠️</span>
-        <p><b>Educational practice only.</b> In a real emergency, call your local emergency number first and follow dispatcher instructions. This game does not replace certified CPR training. Camera and motion tracking are not enabled in this build; use tap/space mode.</p>
+        <span aria-hidden="true">⚠️</span>
+        <p><b>Educational practice only.</b> In a real emergency, call your local emergency number first and follow dispatcher instructions. Not a substitute for certified CPR training.</p>
       </div>
 
       <div class="cpr-main">
@@ -26,9 +26,9 @@ export function cprHtml(save: PlayerSave): string {
             <canvas id="cpr-canvas" width="320" height="180" aria-label="Pixel-art CPR manikin"></canvas>
             <div class="cpr-overlay" id="cpr-overlay">
               <div class="cpr-intro" id="cpr-intro">
-                <div class="cpr-intro__heart">❤️‍🔥</div>
+                <div class="cpr-intro__heart" aria-hidden="true">❤️‍🔥</div>
                 <h2>25-second rhythm check</h2>
-                <p>Tap the big button or press <kbd>Space</kbd> to the beat. Aim for <b>100–120 BPM</b>. A kick track at 110 BPM will guide you.</p>
+                <p>Tap the big button or press <kbd>Space</kbd> to the beat. Aim for <b>100–120 BPM</b>.</p>
                 <button class="btn btn--primary btn--big" id="cpr-start">Start the beat →</button>
               </div>
             </div>

@@ -146,23 +146,30 @@ export function renderCase(params: Record<string, unknown>): () => void {
   const observationClues = patientCase.clues.filter((c) => c.source === 'observation');
   const hotspots = [...new Set(observationClues.map((c) => c.region))];
 
+  let renderedStep: Step | null = null;
+
   body.innerHTML = `
     <div class="case-wrap">
-      <div class="case-head">
-        <div>
+      <div class="case-top">
+        <div class="case-top__id">
           <p class="eyebrow">${mission.title.toUpperCase()} · PATIENT ${encounterIndex + 1}/${mission.caseRequests.length}</p>
-          <h1>${escapeHtml(patientCase.patient.name)}, ${patientCase.patient.age}</h1>
-          <p class="case-head__complaint">“${escapeHtml(patientCase.patient.complaint)}”</p>
+          <div class="case-top__name">
+            <h1>${escapeHtml(patientCase.patient.name)}, ${patientCase.patient.age}</h1>
+            <p class="case-head__complaint">“${escapeHtml(patientCase.patient.complaint)}”</p>
+          </div>
         </div>
-        <div class="case-head__chips">
+        <div class="case-top__chips">
           <span class="chip chip--${patientCase.severity === 'severe' ? 'red' : patientCase.severity === 'moderate' ? 'gold' : 'teal'}">${patientCase.severity} case</span>
           <span class="chip">${patientCase.department}</span>
-          ${run ? `<span class="chip chip--violet">Ward run ${Math.min(run.encounterIndex + 1, run.encounterCount)}/${run.encounterCount}</span>` : ''}
+          ${run ? `<span class="chip chip--violet">Run ${Math.min(run.encounterIndex + 1, run.encounterCount)}/${run.encounterCount}</span>` : ''}
+          <button class="btn btn--tiny btn--ghost chart-btn" id="chart-toggle" aria-expanded="false" aria-controls="chart">
+            📋 Chart <b id="chart-count">0</b>
+          </button>
         </div>
       </div>
       ${mission.caseRequests.length > 1 ? `<div class="run-tracker pxpanel" id="run-tracker"></div>` : ''}
-      <div class="case-main">
-        <section class="case-left">
+      <div class="case-grid">
+        <section class="case-scene-col">
           <div class="patient-stage pxpanel">
             <div class="patient-stage__top">
               <span class="chip chip--gold" id="mood-chip">Mood: ${patientCase.patient.mood}</span>
@@ -180,10 +187,23 @@ export function renderCase(params: Record<string, unknown>): () => void {
                 <div class="bedside__bar"><i id="bedside-bar" style="width:40%"></i></div>
                 <b id="bedside-val">40</b>
               </div>
-              <span class="patient-stage__note">Fictional patient · educational case · not real medical advice</span>
+              <span class="patient-stage__note">Fictional patient · not medical advice</span>
             </div>
           </div>
 
+          <aside class="chart pxpanel" id="chart">
+            <div class="chart__head">
+              <h2>Patient chart</h2>
+              <div class="chart__tools">
+                <button class="btn btn--tiny btn--ghost" id="hint-btn" title="Spend coins for a hint">💡 Hint</button>
+                <button class="chart__close" id="chart-close" aria-label="Close chart">✕</button>
+              </div>
+            </div>
+            <div class="chart__body" id="chart-body"></div>
+          </aside>
+        </section>
+
+        <section class="case-play pxpanel">
           <div class="step-tabs" role="tablist" aria-label="Case steps">
             ${stepTab('observe', '👀', 'Observe')}
             ${stepTab('interview', '💬', 'Interview')}
@@ -191,16 +211,8 @@ export function renderCase(params: Record<string, unknown>): () => void {
             ${stepTab('diagnose', '🧠', 'Diagnose')}
             ${stepTab('care', '💚', 'Care')}
           </div>
-          <div class="stage pxpanel" id="stage"></div>
+          <div class="stage" id="stage"></div>
         </section>
-
-        <aside class="chart pxpanel" id="chart">
-          <div class="chart__head">
-            <h2>Patient chart</h2>
-            <button class="btn btn--tiny btn--ghost" id="hint-btn" title="Spend coins for a hint">💡 Hint</button>
-          </div>
-          <div class="chart__body" id="chart-body"></div>
-        </aside>
       </div>
     </div>
   `;
@@ -213,6 +225,18 @@ export function renderCase(params: Record<string, unknown>): () => void {
   );
   scene.start();
   audio.playTrack(TRACKS.exam);
+
+  // The chart is a side column on wide screens and a slide-up sheet on small
+  // ones. One toggle, same content — no duplicated markup.
+  const chartEl = body.querySelector<HTMLElement>('#chart');
+  const chartToggle = body.querySelector<HTMLElement>('#chart-toggle');
+  const setChart = (open: boolean): void => {
+    chartEl?.classList.toggle('is-open', open);
+    chartToggle?.setAttribute('aria-expanded', String(open));
+    audio.sfx(open ? 'click' : 'back');
+  };
+  chartToggle?.addEventListener('click', () => setChart(!chartEl?.classList.contains('is-open')));
+  body.querySelector<HTMLElement>('#chart-close')?.addEventListener('click', () => setChart(false));
 
   const hotspotLayer = body.querySelector<HTMLElement>('#hotspots');
   if (hotspotLayer) {
@@ -351,6 +375,8 @@ export function renderCase(params: Record<string, unknown>): () => void {
     if (mood && state.diagnosisSubmitted) mood.textContent = 'Mood: relieved';
     const cluesCounter = body.querySelector<HTMLElement>('#clue-count');
     if (cluesCounter) cluesCounter.textContent = `${keyCluesFound()}/${patientCase.keyClueIds.length} key clues`;
+    const chartCount = body.querySelector<HTMLElement>('#chart-count');
+    if (chartCount) chartCount.textContent = String(state.found.size);
     const bar = body.querySelector<HTMLElement>('#bedside-bar');
     const val = body.querySelector<HTMLElement>('#bedside-val');
     if (bar) bar.style.width = `${bedsideScore()}%`;
@@ -382,8 +408,17 @@ export function renderCase(params: Record<string, unknown>): () => void {
   function renderStage(): void {
     const stage = body.querySelector<HTMLElement>('#stage');
     if (!stage) return;
+    const changedStep = renderedStep !== state.step;
+    renderedStep = state.step;
+    // Clear the action bar from the previous render before rebuilding the stage.
+    body.querySelectorAll<HTMLElement>('.case-play > .stage-actions').forEach((el) => el.remove());
     stage.innerHTML = stageHtml();
     wireStage(stage);
+    // Move the primary actions out of the scrolling area: they stay visible and
+    // can never sit on top of a card the player needs to tap.
+    const actions = stage.querySelector<HTMLElement>('.stage-actions');
+    if (actions) stage.after(actions);
+    if (changedStep) stage.scrollTop = 0;
   }
 
   function stageHtml(): string {
@@ -414,8 +449,8 @@ export function renderCase(params: Record<string, unknown>): () => void {
           </button>`).join('') : '<div class="stage-empty">🔍 The patient is waiting. Try the face, chest, hands and skin.</div>'}
       </div>
       <div class="stage-actions">
-        <button class="btn btn--ghost" data-goto="interview">Next: interview the patient →</button>
-        <button class="btn btn--primary" data-goto="examine">Next: use a tool →</button>
+        <button class="btn btn--ghost" data-goto="interview">Ask questions →</button>
+        <button class="btn btn--primary" data-goto="examine">Use a tool →</button>
       </div>
     `;
   }
@@ -442,7 +477,7 @@ export function renderCase(params: Record<string, unknown>): () => void {
         ${EMPATHY.map((e) => `<button class="empathy-btn ${state.empathy.has(e.id) ? 'is-done' : ''}" data-empathy="${e.id}" ${state.empathy.has(e.id) ? 'disabled' : ''}>${e.icon} ${e.label}${state.empathy.has(e.id) ? ' ✓' : ''}</button>`).join('')}
       </div>
       <div class="stage-actions">
-        <button class="btn btn--primary" data-goto="examine">Next: examine with tools →</button>
+        <button class="btn btn--primary" data-goto="examine">Use a tool →</button>
       </div>
     `;
   }
@@ -525,7 +560,7 @@ export function renderCase(params: Record<string, unknown>): () => void {
           </div>`).join('') : '<div class="stage-empty">🩺 Your tool results will appear here.</div>'}
       </div>
       <div class="stage-actions">
-        <button class="btn btn--primary" data-goto="diagnose">Next: build a diagnosis →</button>
+        <button class="btn btn--primary" data-goto="diagnose">Diagnose →</button>
       </div>
     `;
   }
@@ -654,9 +689,9 @@ export function renderCase(params: Record<string, unknown>): () => void {
       ${state.attempts >= 2 && !correctPicked ? `<div class="feedback feedback--info">The correct diagnosis is <b>${escapeHtml(patientCase.illnessName)}</b>. Why? ${escapeHtml(illness?.teaching.simple ?? '')}</div>` : ''}
       ${state.diagnosisSubmitted && correctPicked ? `<div class="feedback feedback--good">Correct! <b>${escapeHtml(patientCase.illnessName)}</b>. ${escapeHtml(illness?.teaching.simple ?? '')}</div>` : ''}
       <div class="stage-actions">
-        <button class="btn btn--ghost" data-goto="examine">← Back to examine</button>
+        <button class="btn btn--ghost" data-goto="examine">← Examine</button>
         ${state.diagnosisSubmitted
-          ? '<button class="btn btn--primary" data-goto="care">Next: choose care →</button>'
+          ? '<button class="btn btn--primary" data-goto="care">Care →</button>'
           : `<button class="btn btn--primary" data-submit-dx ${state.diagnosisId ? '' : 'disabled'}>Submit diagnosis</button>`}
       </div>
     `;
@@ -738,8 +773,8 @@ export function renderCase(params: Record<string, unknown>): () => void {
       </div>
       ${state.carePicks.length > 0 ? `<div class="care-summary"><b>Your plan:</b> ${state.carePicks.map((id, i) => `<span class="chip chip--teal">${i + 1}. ${escapeHtml(getAction(id).label)}</span>`).join(' ')}</div>` : ''}
       <div class="stage-actions">
-        <button class="btn btn--ghost" data-clear-care ${!state.diagnosisSubmitted ? 'disabled' : ''}>Clear plan</button>
-        <button class="btn btn--primary" data-confirm-care ${state.carePicks.length === 0 || !state.diagnosisSubmitted ? 'disabled' : ''}>Finish the case →</button>
+        <button class="btn btn--ghost" data-clear-care ${!state.diagnosisSubmitted ? 'disabled' : ''}>Clear</button>
+        <button class="btn btn--primary" data-confirm-care ${state.carePicks.length === 0 || !state.diagnosisSubmitted ? 'disabled' : ''}>Finish case →</button>
       </div>
       <p class="fineprint">In a real emergency, call your local emergency number first. This game is educational fiction.</p>
     `;
@@ -892,7 +927,6 @@ export function renderCase(params: Record<string, unknown>): () => void {
         audio.sfx('click');
         setActiveStep(next);
         renderStage();
-        stage.scrollIntoView({ behavior: getState().settings.reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
       });
     });
     stage.querySelectorAll<HTMLElement>('[data-ask]').forEach((btn) => {

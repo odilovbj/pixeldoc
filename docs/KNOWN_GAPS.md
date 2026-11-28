@@ -27,12 +27,26 @@ This is a polished vertical slice, not the complete 40-case commercial game. Not
 
 ## Engineering
 
-- **ESLint 9 (flat config) + Vitest + Playwright** are committed and wired into CI (`.github/workflows/ci.yml`). Prettier is listed as a dev dependency but there is no committed Prettier config yet (`npm run format:check` uses defaults).
-- **No visual regression or axe-core audit.** Accessibility was implemented and manually exercised (keyboard, reduced motion, text scale, 40px targets), but not automatically audited.
-- **No performance profiling on low-end phones.** Canvas scenes are small (112×64 per room, 320×180 for the patient) and the hub repaints at ~11 fps with a single loop, but this is not benchmarked on real hardware.
+- **Layout is a contract, not a hope.** `tests/e2e/layout.spec.ts` asserts zero document-level overflow at
+  360×640, 390×844, 430×932, 768×1024, 1280×600, 1366×768, 1440×900 and 1920×1080, plus that the primary
+  control on each step is reachable. If a future change re-introduces page scroll, CI-style runs fail.
+- **Where scrolling is allowed on purpose:** the case stage, the patient chart, the library list, the
+  mission list, the settings/shop/studio wrappers, the hub map column on very short screens, and the
+  Learn Panel body. Everything else is fixed to the viewport.
+- **Very short viewports** (<720px tall) drop decorative chrome (hospital ground strip, card eyebrow,
+  bedside meter) rather than shrinking text or hiding the task.
+- **ESLint 9 (flat config) + Vitest + Playwright** are committed and wired into CI
+  (`.github/workflows/ci.yml`). Prettier is listed as a dev dependency but there is no committed Prettier
+  config yet (`npm run format:check` uses defaults).
+- **No visual-regression snapshots and no axe-core audit.** Accessibility was implemented and manually
+  exercised (keyboard, focus rings, reduced motion, text scale, 40px targets) but not automatically audited.
+- **No performance profiling on low-end phones.** Canvas scenes are small (112×64 per room, 320×180 for the
+  patient) and the hub repaints at ~11 fps with a single loop, but this is not benchmarked on real hardware.
 - **No dependency vulnerability scan** in CI.
 - Sound relies on the Web Audio API; some iOS/Safari devices may need a second gesture or respect the silent switch differently.
 - The Learn Panel “Read” button depends on `speechSynthesis` availability.
+- Screenshot/QA helpers (`scripts/shoot.mjs`, `scripts/shoot-results.mjs`, `scripts/check-preview.mjs`)
+  need a running dev/preview server and Playwright's Chromium; they are developer tools, not part of the build.
 
 ## Deliberately not built (scope control)
 

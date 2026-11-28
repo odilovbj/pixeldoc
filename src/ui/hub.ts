@@ -8,7 +8,9 @@ import type { Mission, RankId, RoomDef } from '../types';
 import { createRng, pick } from '../core/rng';
 import { sparkle } from './fx';
 import { academyMission, daySeed, DR_BYTE_TIPS, erMission } from './hubContent';
-import { hubBoardHtml, hubFootHtml, hubHeaderHtml, hubHospitalHtml, hubSideHtml } from './hubMarkup';
+import {
+  departmentsModalHtml, hubBoardHtml, hubHeaderHtml, hubHospitalHtml, hubPanesHtml, hubShiftHtml, rewardModalHtml,
+} from './hubMarkup';
 
 const RANK_ORDER: RankId[] = ['intern', 'resident', 'attending', 'specialist', 'chief'];
 
@@ -26,17 +28,20 @@ export function renderHub(params: Record<string, unknown>): () => void {
   missionMap.set(daily.id, daily);
 
   body.innerHTML = `
-    <div class="hub-wrap">
+    <div class="hub-wrap" data-hub-pane="map">
       ${hubHeaderHtml(rank.name, save, rank.nextXp)}
-      <div class="hub-main">
-        ${hubHospitalHtml()}
+      ${hubPanesHtml()}
+      <div class="hub-grid">
+        <div class="hub-map-col">
+          ${hubHospitalHtml(2)}
+          ${hubShiftHtml(save, daily, seed)}
+        </div>
         ${hubBoardHtml(missions, daily, seed)}
       </div>
-      ${hubSideHtml(save)}
-      ${hubFootHtml()}
     </div>
   `;
 
+  const wrap = body.querySelector<HTMLElement>('.hub-wrap');
   const rooms = new HospitalRooms(save.settings.reduceMotion);
 
   const startMission = (mission: Mission): void => {
@@ -49,13 +54,67 @@ export function renderHub(params: Record<string, unknown>): () => void {
     app.go('case', { mission, encounterIndex: 0, run });
   };
 
+  /** Bottom-sheet style panes: on narrow screens only one column is visible. */
+  const setPane = (pane: 'map' | 'board', silent = false): void => {
+    if (!wrap || wrap.dataset.hubPane === pane) return;
+    wrap.dataset.hubPane = pane;
+    if (!silent) audio.sfx('click');
+    body.querySelectorAll<HTMLElement>('[data-hub-pane]').forEach((b) => {
+      const on = b.dataset.hubPane === pane;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const target = body.querySelector<HTMLElement>(`[data-pane="${pane}"]`);
+    if (target) {
+      target.classList.remove('panel-pop');
+      void target.offsetWidth;
+      target.classList.add('panel-pop');
+    }
+  };
+
+  /** Elevator buttons: one floor at a time keeps the map readable on any screen. */
+  const setFloor = (floor: number): void => {
+    audio.sfx('click');
+    body.querySelectorAll<HTMLElement>('[data-floor-tab]').forEach((b) => {
+      const on = Number(b.dataset.floorTab) === floor;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    body.querySelectorAll<HTMLElement>('[data-floor-pane]').forEach((el) => {
+      const on = Number(el.dataset.floorPane) === floor;
+      el.classList.toggle('is-active', on);
+      if (on) {
+        el.classList.remove('floor-in');
+        void el.offsetWidth;
+        el.classList.add('floor-in');
+      }
+    });
+  };
+
+  /** Open a modal in the overlay layer, never inside the scrolling shell. */
+  const openLayer = (html: string): HTMLElement | null => {
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    const layer = host.firstElementChild as HTMLElement | null;
+    if (!layer) return null;
+    document.getElementById('overlays')?.appendChild(layer);
+    layer.querySelector<HTMLElement>('.modal__close')?.addEventListener('click', () => {
+      audio.sfx('back');
+      layer.remove();
+    });
+    layer.addEventListener('click', (e) => {
+      if (e.target === layer) layer.remove();
+    });
+    return layer;
+  };
+
   const highlightBoard = (): void => {
+    setPane('board');
     const board = body.querySelector<HTMLElement>('#mission-board');
     if (!board) return;
     board.classList.remove('is-highlight');
     void board.offsetWidth;
     board.classList.add('is-highlight');
-    board.scrollIntoView({ behavior: save.settings.reduceMotion ? 'auto' : 'smooth', block: 'center' });
   };
 
   const openRoom = (room: RoomDef, el: HTMLElement): void => {
@@ -147,6 +206,13 @@ export function renderHub(params: Record<string, unknown>): () => void {
 
   rooms.start();
 
+  body.querySelectorAll<HTMLElement>('[data-hub-pane]').forEach((btn) => {
+    btn.addEventListener('click', () => setPane(btn.dataset.hubPane === 'board' ? 'board' : 'map'));
+  });
+  body.querySelectorAll<HTMLElement>('[data-floor-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setFloor(Number(btn.dataset.floorTab)));
+  });
+
   body.querySelectorAll<HTMLElement>('[data-mission]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mission = missionMap.get(btn.dataset.mission ?? '');
@@ -154,34 +220,51 @@ export function renderHub(params: Record<string, unknown>): () => void {
     });
   });
 
-  body.querySelectorAll<HTMLElement>('[data-dept-start]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const dept = btn.dataset.deptStart;
-      audio.sfx('click');
-      const rng = createRng(seed + (dept?.length ?? 0) * 13);
-      const m = generateMission(seed + 5 + pick(rng, [1, 2, 3, 4]), {
-        runLength: 2,
-        difficulty: 2,
-        typeId: 'tool_expert',
+  const openDepartments = (): void => {
+    audio.sfx('click');
+    const layer = openLayer(departmentsModalHtml());
+    if (!layer) return;
+    layer.querySelectorAll<HTMLElement>('[data-dept-start]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dept = btn.dataset.deptStart;
+        audio.sfx('click');
+        layer.remove();
+        const rng = createRng(seed + (dept?.length ?? 0) * 13);
+        const m = generateMission(seed + 5 + pick(rng, [1, 2, 3, 4]), {
+          runLength: 2,
+          difficulty: 2,
+          typeId: 'tool_expert',
+        });
+        if (dept === 'firstaid') {
+          m.caseRequests = [
+            { seed: seed + 31, difficulty: 1, mode: 'normal', forcedIllnessId: 'minor_cut' },
+            { seed: seed + 32, difficulty: 1, mode: 'normal', forcedIllnessId: 'sunburn' },
+          ];
+        }
+        startMission(m);
       });
-      if (dept === 'firstaid') {
-        m.caseRequests = [
-          { seed: seed + 31, difficulty: 1, mode: 'normal', forcedIllnessId: 'minor_cut' },
-          { seed: seed + 32, difficulty: 1, mode: 'normal', forcedIllnessId: 'sunburn' },
-        ];
-      }
-      startMission(m);
     });
+    layer.querySelector<HTMLElement>('.modal__close')?.focus();
+  };
+
+  body.querySelector<HTMLElement>('[data-open-depts]')?.addEventListener('click', openDepartments);
+  body.querySelector<HTMLElement>('[data-hub-note="reward"]')?.addEventListener('click', () => {
+    audio.sfx('click');
+    openLayer(rewardModalHtml(getState()));
   });
 
   let tipIndex = Math.floor(Math.random() * DR_BYTE_TIPS.length);
   body.querySelector<HTMLElement>('#drbyte-next')?.addEventListener('click', () => {
     tipIndex = (tipIndex + 1) % DR_BYTE_TIPS.length;
     const line = body.querySelector<HTMLElement>('#drbyte-line');
-    if (line) line.textContent = DR_BYTE_TIPS[tipIndex] ?? DR_BYTE_TIPS[0]!;
+    if (line) {
+      line.textContent = DR_BYTE_TIPS[tipIndex] ?? DR_BYTE_TIPS[0]!;
+      line.classList.remove('is-typing');
+      void line.offsetWidth;
+      line.classList.add('is-typing');
+    }
     audio.sfx('blip');
   });
-  body.querySelector<HTMLElement>('#admin-link')?.addEventListener('click', () => app.go('studio'));
 
   return () => {
     rooms.stop();

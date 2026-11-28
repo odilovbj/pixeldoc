@@ -36,13 +36,15 @@ ethical (no loot boxes, no ads, no streak shaming) · Kind by design · Endless 
 
 | Area | What you can do |
 |---|---|
-| **Title screen** | Animated pixel hospital skyline, ECG line, `TAP TO START` audio unlock, how-to-play |
-| **Hospital hub** | Three-floor pixel-art cross-section — every room is its own animated scene (patients breathing, ECG sweeps, fish, walking nurse). 8 rooms, rank gates, mission board, daily case |
-| **Patient cases** | 25 curated illnesses. Observe hotspots → interview → 6 exam tools → differential diagnosis with clue linking and confidence calibration → safety-gated care choices → recovery animation → debrief |
-| **Learn Panel** | Tappable symptom/illness/word cards, Simple + Detailed text, doctor tips, read-aloud, saved dictionary |
+| **Viewport-first shell** | The game fills the screen like a game, not a web page: fixed header, content, bottom game dock. Core screens never scroll the document; only optional panels scroll internally |
+| **Title screen** | Animated pixel hospital skyline, ECG line, `TAP TO START` audio unlock, how-to-play — fits short phone screens |
+| **Hospital hub** | Three-floor pixel-art cross-section with elevator floor buttons — every room is its own animated scene (patients breathing, ECG sweeps, fish, walking nurse). 8 rooms, rank gates, mission board, daily case, Dr. Byte tips |
+| **Patient cases** | 25 curated illnesses. Scene + step tabs + play area side by side (no scrolling to reach the task): observe hotspots → interview → 6 exam tools → differential diagnosis with clue linking and confidence calibration → safety-gated care choices → recovery animation → debrief |
+| **Patient chart** | Sticky side column on large screens, slide-up sheet on phones/tablets; one tap away with a live clue counter |
+| **Learn Panel** | Tappable symptom/illness/word cards, Simple + Detailed text, doctor tips, read-aloud, saved dictionary. Slides above the dock so it never hides navigation |
 | **Endless Ward** | Seeded mission director, 7 mission types, objective tracking, resume, run bonus claimed once |
 | **CPR Dojo** | Real 110 BPM rhythm trainer: live BPM, time-in-target, combo, medal report, personal best |
-| **Library** | Pokédex-style collection with silhouettes, dictionary and achievements |
+| **Library** | Pokédex-style collection with silhouettes, dictionary and achievements (scrolling inside the list panel) |
 | **Penny's Corner** | Coin-priced clinic decorations that appear in the hub map |
 | **Settings** | Music/SFX volume + mute, reduced motion, text size, dyslexia-friendly font, data export/reset |
 | **Admin Case Studio** | Server-side AI provider adapter, structured draft → validate → human approve → publish workflow with audit trail. **No API key ever reaches the browser** |
@@ -68,8 +70,19 @@ npm run dev        # http://127.0.0.1:5180
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run lint` | ESLint 9 flat config |
 | `npm test` | Vitest unit tests (KB integrity, seeded cases, scoring, missions, drafts, audio) |
-| `npm run test:e2e` | Playwright: full player flow, locked rooms, settings, mobile layout |
+| `npm run test:e2e` | Playwright: full player flow, locked rooms, settings, plus a **viewport contract suite** (8 sizes × every main screen must fit without page scroll) |
 | `npm run verify` | typecheck → lint → unit tests → build |
+
+### Layout contract (why the game never scrolls like a web page)
+
+- The shell is `height: 100%` with a header, a `min-height: 0` content area and a bottom dock; the
+  document itself is locked (`overflow: hidden`) so a stray tall element cannot create a second scroller.
+- Each screen decides what may scroll: the case **stage**, the **chart**, the library list, the mission
+  list. Primary actions live outside those scroll areas so they are always visible and never cover a card.
+- Verified at 360×640, 390×844, 430×932, 768×1024, 1280×600, 1366×768, 1440×900 and 1920×1080 with zero
+  document-level vertical or horizontal overflow (`tests/e2e/layout.spec.ts`).
+- Short viewports drop decorative chrome first (ground strip, eyebrow, bedside meter), never the task.
+- `prefers-reduced-motion` and the in-game **Reduced motion** setting both calm every animation.
 
 ### Controls
 

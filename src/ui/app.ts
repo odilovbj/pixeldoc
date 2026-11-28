@@ -58,7 +58,7 @@ function musicFor(screen: ScreenName): void {
 function renderHudInto(target: HTMLElement, screen: ScreenName): void {
   const bar = document.createElement('div');
   bar.className = 'hud';
-  bar.innerHTML = `<button class="hud__home" aria-label="Back to hospital">🏥 <span>Hub</span></button><div class="hud__stats"></div>`;
+  bar.innerHTML = `<button class="hud__home" aria-label="Back to hospital">🏥 <span>Hub</span></button><span class="hud__where" aria-hidden="true">${screenTitle(screen)}</span><div class="hud__stats"></div>`;
   bar.querySelector<HTMLElement>('.hud__home')?.addEventListener('click', () => {
     if (screen === 'hub') {
       audio.sfx('click');
@@ -84,10 +84,12 @@ function renderTopTabs(target: HTMLElement, screen: ScreenName): void {
   ];
   for (const [id, icon, label] of items) {
     const b = document.createElement('button');
-    b.className = `top-tabs__item${screen === id ? ' is-active' : ''}`;
-    b.innerHTML = `<span>${icon}</span>${label}`;
+    const active = screen === id;
+    b.className = `top-tabs__item${active ? ' is-active' : ''}`;
+    if (active) b.setAttribute('aria-current', 'page');
+    b.innerHTML = `<span aria-hidden="true">${icon}</span><b>${label}</b>`;
     b.addEventListener('click', () => {
-      if (screen === id) return;
+      if (active) return;
       audio.sfx('click');
       getApp().go(id);
     });
@@ -116,28 +118,31 @@ export function initApp(): void {
     screenRoot?.remove();
     const shell = document.createElement('div');
     shell.className = `screen screen--${screen}`;
+    shell.dataset.screen = screen;
     shell.classList.toggle('has-learn', screen !== 'title' && screen !== 'results' && screen !== 'cpr');
     root.appendChild(shell);
     screenRoot = shell;
     hudEl = null;
-    if (screen !== 'title') {
-      renderHudInto(shell, screen);
-      renderTopTabs(shell, screen);
-    }
+    // Visual order is header → content → nav dock. The nav is appended last so
+    // it sits at the bottom of the viewport without CSS ordering tricks.
+    if (screen !== 'title') renderHudInto(shell, screen);
     const body = document.createElement('div');
     body.className = 'screen__body';
     shell.appendChild(body);
+    if (screen !== 'title') renderTopTabs(shell, screen);
     const renderer = registry.get(screen);
     if (!renderer) {
       body.innerHTML = `<div class="empty-state"><h2>Room not open yet</h2><p>This room is still being built.</p></div>`;
     } else {
       cleanup = renderer({ ...params, __body: body });
     }
+    // Staggered entrance: the shell fades up, then its direct panels settle in.
+    shell.classList.add('is-entering');
+    window.setTimeout(() => shell.classList.remove('is-entering'), 520);
     document.title = `${screenTitle(screen)} — Pixel Doc`;
     overlays.classList.toggle('hide-learn', screen === 'results' || screen === 'cpr');
     refreshHud();
     musicFor(screen);
-    window.scrollTo({ top: 0 });
   };
 
   function refreshHud(): void {
