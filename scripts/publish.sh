@@ -18,8 +18,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "Not a git repository: $REPO_ROOT"
 
-REPO_NAME="${REPO_NAME:-pixel-doc}"
-COLLABORATOR="${COLLABORATOR:-odilovbj}"
+REPO_NAME="${REPO_NAME:-pixeldoc}"
+COLLABORATOR="${COLLABORATOR:-}"
 VISIBILITY="${VISIBILITY:-public}"
 
 manual() {

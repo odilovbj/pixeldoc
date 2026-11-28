@@ -11,13 +11,14 @@ with a Learn Panel that explains the science as you play.
 
 ## ▶ Play it
 
-**https://alimdkax2-droid.github.io/pixel-doc/** — open it in any browser, no account or install needed.
+**https://odilovbj.github.io/pixeldoc/** — open it in any browser, no account or install needed.
 It is an installable offline PWA, so on a phone you can *Add to Home Screen* and play with no network.
 
+- **Repository:** https://github.com/odilovbj/pixeldoc
 - **Locally:** `npm install && npm run dev` → http://127.0.0.1:5180
 - **How it deploys:** every push to `main` builds the game and publishes it with
   `.github/workflows/deploy-pages.yml` (GitHub Pages, Actions source). The build uses a relative base,
-  so it works at `/pixel-doc/` as well as at a domain root.
+  so it works at `/pixeldoc/` as well as at a domain root.
 
 ---
 
@@ -139,11 +140,11 @@ exported or deleted from Settings. The game never asks a player for their own sy
 ## Deployment
 
 - **One command:** `gh auth login` once, then `./scripts/publish.sh` — it creates the public repo, pushes
-  `main`, enables GitHub Pages (Actions source) and invites `odilovbj` as a collaborator. Override with
+  `main`, enables GitHub Pages (Actions source) and optionally adds a collaborator. Override with
   `REPO_NAME=… COLLABORATOR=… VISIBILITY=private ./scripts/publish.sh`.
 - **GitHub Pages:** `.github/workflows/deploy-pages.yml` builds and publishes on every push to `main`
   (enable *Settings → Pages → Source: GitHub Actions*). The build uses a relative base, so it works at
-  `/pixel-doc/` as well as at a domain root.
+  `/pixeldoc/` as well as at a domain root.
 - **CI:** `.github/workflows/ci.yml` runs typecheck, lint, unit tests, build and the Playwright flow.
 
 ---
