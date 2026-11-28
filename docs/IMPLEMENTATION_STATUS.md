@@ -19,6 +19,7 @@ zero console errors.
 | Compact copies | ✅ Done | Removed marketing-length paragraphs from core screens; long explanations stay in the Learn Panel |
 | Motion polish | ✅ Done | Screen entrance, panel pop, floor swap, step pop, meter easing, dock ping; all respect reduced motion |
 | Viewport regression suite | ✅ Done | `tests/e2e/layout.spec.ts`: 8 viewports, per-screen overflow + reachable primary controls |
+| Interaction audit | ✅ Done | `scripts/audit-controls.mjs` trial-clicks every visible button at 5 sizes: 0 dead/covered controls (only intentionally disabled ones remain) |
 
 ## Feature matrix
 
@@ -60,8 +61,11 @@ npm run verify      # typecheck + lint + unit tests + production build
 npm run test:e2e    # Playwright desktop + mobile flows + viewport contract
 node scripts/shoot.mjs /tmp/shots            # (dev server running) screenshots + overflow report
 node scripts/check-preview.mjs               # (preview running) production build smoke check
+node scripts/audit-controls.mjs              # (dev server running) every visible control must be tappable
 ```
 
 Last run: all green — 25 unit tests; 12 Playwright results = 12 passed, 12 intentionally skipped
-(project-scoped guards); viewport matrix 0px overflow on every screen; preview build: 0 overflow,
-0 console errors, service worker active.
+(project-scoped guards); viewport matrix 0px overflow on every screen; interaction audit at 5 sizes
+found **0 dead controls** (the only non-actionable buttons are the rank-locked pulse oximeter and
+"Submit diagnosis" before a diagnosis is picked — both intentionally disabled); preview build: 0
+overflow, 0 console errors, service worker active.
